@@ -2,3 +2,10 @@
 *.backup
 app_gemini_backup.py
 __pycache__/
+*backup*
+*Backup*
+*before*
+*Before*
+bot.py
+Test.Gemini
+test_gemini.py
