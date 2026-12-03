@@ -1,0 +1,4 @@
+.env
+*.backup
+app_gemini_backup.py
+__pycache__/
