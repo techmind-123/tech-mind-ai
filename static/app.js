@@ -1,3 +1,4 @@
+
 const chatBox = document.getElementById("chatBox");
 const messageInput = document.getElementById("message");
 const sendButton = document.getElementById("sendButton");
@@ -5,7 +6,6 @@ const newChatButton = document.getElementById("newChat");
 
 async function sendMessage() {
     const message = messageInput.value.trim();
-
     if (!message) return;
 
     const userLine = document.createElement("div");
@@ -22,8 +22,6 @@ async function sendMessage() {
     loading.textContent = "TECH MIND AI is thinking...";
     chatBox.appendChild(loading);
 
-    chatBox.scrollTop = chatBox.scrollHeight;
-
     try {
         const response = await fetch("/chat", {
             method: "POST",
@@ -33,24 +31,27 @@ async function sendMessage() {
             body: JSON.stringify({ message })
         });
 
+        const data = await response.json().catch(() => ({}));
+
         if (!response.ok) {
-            throw new Error("Server error");
+            loading.textContent =
+                data.reply || `Server error: ${response.status}`;
+        } else {
+            loading.textContent =
+                data.reply || "No response received.";
         }
-
-        const data = await response.json();
-
-        loading.textContent =
-            data.reply || "I couldn't generate a response.";
 
     } catch (error) {
         loading.textContent =
-            "Connection error. Please try again.";
-    }
+            "Network connection failed. Please try again.";
+        console.error("Chat error:", error);
 
-    sendButton.disabled = false;
-    sendButton.textContent = "Send ➤";
-    messageInput.focus();
-    chatBox.scrollTop = chatBox.scrollHeight;
+    } finally {
+        sendButton.disabled = false;
+        sendButton.textContent = "Send ➤";
+        messageInput.focus();
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
 }
 
 sendButton.addEventListener("click", sendMessage);
@@ -71,4 +72,3 @@ newChatButton.addEventListener("click", function(event) {
         </div>
     `;
 });
-
