@@ -33,12 +33,20 @@ async function sendMessage() {
 
         const data = await response.json().catch(() => ({}));
 
-        if (!response.ok) {
-            loading.textContent =
-                data.reply || `Server error: ${response.status}`;
-        } else {
-            loading.textContent =
-                data.reply || "No response received.";
+        loading.textContent =
+            data.reply || `Server error: ${response.status}`;
+
+        if (response.ok && data.provider) {
+            const providerLabel = document.createElement("div");
+            providerLabel.className = "provider-label";
+            providerLabel.textContent =
+                `⚡ Powered by ${data.provider}`;
+
+            providerLabel.style.fontSize = "12px";
+            providerLabel.style.opacity = "0.7";
+            providerLabel.style.marginTop = "6px";
+
+            chatBox.appendChild(providerLabel);
         }
 
     } catch (error) {
