@@ -6,11 +6,11 @@ from flask import Flask, request, jsonify, render_template
 app = Flask(__name__)
 
 GEMINI_MODEL = "gemini-3.5-flash-lite"
-GROQ_MODEL = "llama-3.3-70b-versatile"
+GROQ_MODEL = "openai/gpt-oss-120b"
 
 SYSTEM_PROMPT = (
     "You are TECH MIND AI, a helpful and friendly technology assistant. "
-    "Explain things clearly, accurately, and help users learn."
+    "Explain things clearly and help users learn."
 )
 
 
@@ -35,9 +35,7 @@ def ask_gemini(message, api_key):
     )
 
     if response.status_code != 200:
-        raise RuntimeError(
-            f"Gemini HTTP {response.status_code}: {response.text[:500]}"
-        )
+        raise RuntimeError(f"Gemini HTTP {response.status_code}")
 
     data = response.json()
     return data["candidates"][0]["content"]["parts"][0]["text"]
@@ -63,9 +61,7 @@ def ask_groq(message, api_key):
     )
 
     if response.status_code != 200:
-        raise RuntimeError(
-            f"Groq HTTP {response.status_code}: {response.text[:500]}"
-        )
+        raise RuntimeError(f"Groq HTTP {response.status_code}")
 
     data = response.json()
     return data["choices"][0]["message"]["content"]
@@ -87,31 +83,30 @@ def chat():
     gemini_key = os.getenv("GEMINI_API_KEY")
     groq_key = os.getenv("GROQ_API_KEY")
 
-    # Try Gemini first
     if gemini_key:
         try:
             reply = ask_gemini(message, gemini_key)
             print("Response provider: Gemini")
-            return jsonify({"reply": reply})
-
+            return jsonify({
+                "reply": reply,
+                "provider": "Gemini"
+            })
         except Exception as error:
             print("Gemini failed:", str(error))
 
-    # Automatically use Groq if Gemini fails or is unavailable
     if groq_key:
         try:
             reply = ask_groq(message, groq_key)
-            print("Response provider: Groq backup")
-            return jsonify({"reply": reply})
-
+            print("Response provider: Groq")
+            return jsonify({
+                "reply": reply,
+                "provider": "Groq"
+            })
         except Exception as error:
             print("Groq failed:", str(error))
 
     return jsonify({
-        "reply": (
-            "TECH MIND AI is temporarily unable to connect. "
-            "Both AI providers may be unavailable. Please try again shortly."
-        )
+        "reply": "Both AI providers are temporarily unavailable. Please try again."
     }), 503
 
 
