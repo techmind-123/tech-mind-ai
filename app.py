@@ -5,6 +5,8 @@ from flask import Flask, request, jsonify, render_template
 app = Flask(__name__)
 
 API_KEY = os.getenv("GEMINI_API_KEY")
+print("GEMINI_API_KEY loaded:",
+bool(API_KEY))
 MODEL = "gemini-3.5-flash-lite"
 @app.route("/")
 def home():
