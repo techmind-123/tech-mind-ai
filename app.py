@@ -5,7 +5,70 @@ from flask import Flask, request, jsonify, render_template
 
 app = Flask(__name__)
 
-MODEL = "gemini-3.5-flash-lite"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+GROQ_MODEL = "llama-3.3-70b-versatile"
+
+SYSTEM_PROMPT = (
+    "You are TECH MIND AI, a helpful and friendly technology assistant. "
+    "Explain things clearly, accurately, and help users learn."
+)
+
+
+def ask_gemini(message, api_key):
+    url = (
+        "https://generativelanguage.googleapis.com/"
+        f"v1beta/models/{GEMINI_MODEL}:generateContent"
+    )
+
+    response = requests.post(
+        url,
+        headers={"x-goog-api-key": api_key},
+        json={
+            "systemInstruction": {
+                "parts": [{"text": SYSTEM_PROMPT}]
+            },
+            "contents": [{
+                "parts": [{"text": message}]
+            }]
+        },
+        timeout=45
+    )
+
+    if response.status_code != 200:
+        raise RuntimeError(
+            f"Gemini HTTP {response.status_code}: {response.text[:500]}"
+        )
+
+    data = response.json()
+    return data["candidates"][0]["content"]["parts"][0]["text"]
+
+
+def ask_groq(message, api_key):
+    url = "https://api.groq.com/openai/v1/chat/completions"
+
+    response = requests.post(
+        url,
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json"
+        },
+        json={
+            "model": GROQ_MODEL,
+            "messages": [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": message}
+            ]
+        },
+        timeout=45
+    )
+
+    if response.status_code != 200:
+        raise RuntimeError(
+            f"Groq HTTP {response.status_code}: {response.text[:500]}"
+        )
+
+    data = response.json()
+    return data["choices"][0]["message"]["content"]
 
 
 @app.route("/")
@@ -21,63 +84,35 @@ def chat():
     if not message:
         return jsonify({"reply": "Please enter a message."}), 400
 
-    api_key = os.getenv("GEMINI_API_KEY")
+    gemini_key = os.getenv("GEMINI_API_KEY")
+    groq_key = os.getenv("GROQ_API_KEY")
 
-    print("CHAT API KEY AVAILABLE:", bool(api_key))
+    # Try Gemini first
+    if gemini_key:
+        try:
+            reply = ask_gemini(message, gemini_key)
+            print("Response provider: Gemini")
+            return jsonify({"reply": reply})
 
-    if not api_key:
-        return jsonify({
-            "reply": "Gemini API key is missing."
-        }), 500
+        except Exception as error:
+            print("Gemini failed:", str(error))
 
-    url = (
-        "https://generativelanguage.googleapis.com/"
-        f"v1beta/models/{MODEL}:generateContent"
-    )
+    # Automatically use Groq if Gemini fails or is unavailable
+    if groq_key:
+        try:
+            reply = ask_groq(message, groq_key)
+            print("Response provider: Groq backup")
+            return jsonify({"reply": reply})
 
-    try:
-        response = requests.post(
-            url,
-            headers={"x-goog-api-key": api_key},
-            json={
-                "systemInstruction": {
-                    "parts": [{
-                        "text": (
-                            "You are TECH MIND AI, a helpful and "
-                            "friendly technology assistant. "
-                            "Explain things clearly and help users learn."
-                        )
-                    }]
-                },
-                "contents": [{
-                    "parts": [{"text": message}]
-                }]
-            },
-            timeout=60
+        except Exception as error:
+            print("Groq failed:", str(error))
+
+    return jsonify({
+        "reply": (
+            "TECH MIND AI is temporarily unable to connect. "
+            "Both AI providers may be unavailable. Please try again shortly."
         )
-
-        data = response.json()
-
-        if response.status_code != 200:
-            print("Gemini error:", data)
-            return jsonify({
-                "reply": "Gemini connection failed. Check the API configuration."
-            }), 502
-
-        reply = data["candidates"][0]["content"]["parts"][0]["text"]
-
-        return jsonify({"reply": reply})
-
-    except requests.exceptions.RequestException as error:
-        print("Connection error:", error)
-        return jsonify({
-            "reply": "Network connection error."
-        }), 503
-
-    except (KeyError, IndexError, TypeError):
-        return jsonify({
-            "reply": "Gemini returned an unexpected response."
-        }), 502
+    }), 503
 
 
 if __name__ == "__main__":
