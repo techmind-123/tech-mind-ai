@@ -19,8 +19,12 @@ def chat():
     if not message:
         return jsonify({"reply": "Please enter a message."}), 400
 
-    if not API_KEY:
-        return jsonify({"reply": "Gemini API key is missing."}), 500
+    api_key = os.getenv("GEMINI_API_KEY")
+
+print("CHAT API KEY AVAILABLE:", bool(api_key))
+
+if not api_key:
+    return jsonify({"reply": "Gemini API key is missing."}), 500
 
     url = (
         f"https://generativelanguage.googleapis.com/"
@@ -30,7 +34,7 @@ def chat():
     try:
         response = requests.post(
     url,
-    headers={"x-goog-api-key": API_KEY},
+    headers={"x-goog-api-key": api_key},
     json={
         "systemInstruction": {
             "parts": [{
